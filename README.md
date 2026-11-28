@@ -1,0 +1,1 @@
+This presentation was delivered to participants of Research Methodology Workshop held at Armed Forces Medical College, Pune on 27 Nov 2026. It deliberates on understanding the underpinnings of LLMS and its best practices.
