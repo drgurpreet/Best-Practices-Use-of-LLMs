@@ -1,0 +1,506 @@
+<!--
+  Self-contained teaching animations for the "Basics of AI" deck.
+  Pure vanilla JS + inline SVG/CSS. No external libraries, no CDNs, no fonts
+  beyond the deck's own. Included via `include-after-body`; with
+  `embed-resources: true` the whole thing inlines into a standalone HTML file.
+
+  Each animation is a <div class="tf-anim" data-anim="..."></div> placed in a
+  slide. The controller below builds it once, auto-plays it when its slide
+  becomes current (via Reveal events), and exposes Play / Reset buttons so the
+  presenter always has manual control.
+-->
+
+<style>
+  /* ---- palette pulled from slides/custom.scss so animations look native ---- */
+  .tf-anim {
+    --ink: #22303c; --muted: #4a7c7e; --accent: #0f5257;
+    --lavender: #A9CCE3; --mint: #A8DEC8; --peach: #E8C88A; --sky: #8FBFC1;
+    --lavender-t: #E8F1F8; --mint-t: #E9F6EF; --peach-t: #FAF2E0; --sky-t: #E6F1F1;
+    font-family: inherit;
+    color: var(--ink);
+    max-width: 1040px;
+    margin: 0.2em auto 0;
+  }
+
+  /* controls */
+  .tf-controls { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+  .tf-btn {
+    font-family: 'Poppins', sans-serif; font-weight: 600; font-size: 17px;
+    color: #fff; background: var(--accent); border: none; border-radius: 999px;
+    padding: 8px 18px; cursor: pointer; line-height: 1; transition: filter .15s, transform .1s;
+  }
+  .tf-btn:hover { filter: brightness(1.07); }
+  .tf-btn:active { transform: translateY(1px); }
+  .tf-btn-ghost { background: transparent; color: var(--accent); box-shadow: inset 0 0 0 2px var(--lavender); }
+  .tf-hint, .tf-count { font-size: 16px; color: var(--muted); }
+  .tf-note { margin-top: 16px; font-size: 17px; color: var(--muted); line-height: 1.4; }
+  .tf-note b { color: var(--accent); }
+
+  /* ---- tokenization ---- */
+  .tf-sentence {
+    font-family: 'JetBrains Mono', monospace; font-size: 22px; color: var(--muted);
+    background: var(--lavender-t); border-radius: 10px; padding: 12px 16px; margin-bottom: 18px;
+  }
+  .tf-tokens { display: flex; flex-wrap: wrap; gap: 10px; min-height: 64px; align-items: flex-start; }
+  .tf-pill {
+    display: inline-flex; flex-direction: column; align-items: center; gap: 4px;
+    font-family: 'JetBrains Mono', monospace; font-size: 21px; font-weight: 700; color: var(--ink);
+    padding: 8px 12px 6px; border-radius: 10px; border: 2px solid rgba(52,50,58,.12);
+    opacity: 0; transform: translateY(8px) scale(.9); transition: opacity .28s, transform .28s;
+  }
+  .tf-pill.tf-in { opacity: 1; transform: none; }
+  .tf-pill .tf-id { font-size: 12px; font-weight: 400; color: var(--muted); opacity: 0; transition: opacity .3s; }
+  .tf-pill.tf-ids .tf-id { opacity: 1; }
+  .tf-sp { color: var(--accent); }
+  .tf-input {
+    width: 100%; box-sizing: border-box; font-family: 'JetBrains Mono', monospace; font-size: 20px;
+    color: var(--ink); background: var(--lavender-t); border: 2px solid var(--lavender);
+    border-radius: 10px; padding: 12px 16px; margin-bottom: 18px; resize: vertical; min-height: 54px; line-height: 1.4;
+  }
+  .tf-input:focus { outline: none; border-color: var(--accent); }
+
+  /* ---- next-token prediction ---- */
+  .tf-prompt {
+    font-family: 'JetBrains Mono', monospace; font-size: 26px; color: var(--ink);
+    background: var(--sky-t); border-radius: 10px; padding: 14px 18px; margin-bottom: 20px;
+    display: flex; align-items: center; min-height: 30px;
+  }
+  .tf-prompt .tf-added { color: var(--accent); font-weight: 700; }
+  .tf-prompt .tf-added.tf-pop { animation: tfpop .4s ease; }
+  @keyframes tfpop { 0% { transform: scale(1.6); } 100% { transform: scale(1); } }
+  .tf-cursor { color: var(--accent); animation: tfblink 1s steps(2) infinite; }
+  @keyframes tfblink { 50% { opacity: 0; } }
+  .tf-bars { display: flex; flex-direction: column; gap: 9px; }
+  .tf-bar-row { display: grid; grid-template-columns: 120px 1fr 64px; align-items: center; gap: 12px; }
+  .tf-bar-label { font-family: 'JetBrains Mono', monospace; font-size: 19px; text-align: right; color: var(--ink); }
+  .tf-bar-track { background: var(--lavender-t); border-radius: 6px; height: 22px; overflow: hidden; }
+  .tf-bar-fill { display: block; height: 100%; width: 0; background: var(--lavender); border-radius: 6px; transition: width .8s cubic-bezier(.2,.7,.2,1); }
+  .tf-bar-val { font-size: 17px; color: var(--muted); }
+  .tf-bar-row.tf-win .tf-bar-fill { background: var(--accent); }
+  .tf-bar-row.tf-win .tf-bar-label { color: var(--accent); font-weight: 700; }
+
+  /* ---- self-attention ---- */
+  .tf-attn-stage { position: relative; height: 280px; }
+  .tf-attn-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+  .tf-attn-words { position: absolute; left: 0; right: 0; bottom: 56px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+  .tf-word {
+    font-family: 'JetBrains Mono', monospace; font-size: 23px; color: var(--ink);
+    padding: 8px 12px; border-radius: 9px; background: var(--cream, #FCFBF8);
+    border: 2px solid rgba(52,50,58,.1); cursor: pointer; transition: background .2s, border-color .2s, transform .1s;
+  }
+  .tf-word:hover { border-color: var(--lavender); }
+  .tf-word.tf-query { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .tf-word.tf-target { background: var(--peach); border-color: var(--peach); }
+  .tf-arc { fill: none; stroke: var(--accent); stroke-linecap: round; opacity: 0; transition: opacity .45s; }
+  .tf-arc.tf-in { opacity: var(--o, .6); }
+
+  /* ---- transformer pipeline ---- */
+  .tf-pipe { display: flex; align-items: stretch; justify-content: center; flex-wrap: wrap; gap: 6px; }
+  .tf-stagebox {
+    flex: 1 1 0; min-width: 120px; text-align: center; padding: 14px 10px; border-radius: 12px;
+    background: var(--lavender-t); border: 2px solid transparent; transition: background .25s, border-color .25s, transform .25s;
+  }
+  .tf-stagebox .tf-st { font-weight: 600; font-size: 18px; color: var(--ink); }
+  .tf-stagebox.tf-active { background: var(--accent); border-color: var(--accent); transform: translateY(-4px); }
+  .tf-stagebox.tf-active .tf-st { color: #fff; }
+  .tf-arrow { align-self: center; color: var(--muted); font-size: 22px; }
+  .tf-cap { margin-top: 22px; text-align: center; font-size: 22px; min-height: 30px; color: var(--ink); }
+  .tf-cap b { color: var(--accent); }
+</style>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---------- tiny helpers ----------
+  function el(html) { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstChild; }
+  function clearTimers(node) { (node._timers || []).forEach(clearTimeout); node._timers = []; }
+  function later(node, fn, ms) { const id = setTimeout(fn, ms); (node._timers = node._timers || []).push(id); return id; }
+  const TINTS = ["var(--lavender-t)", "var(--mint-t)", "var(--peach-t)", "var(--sky-t)"];
+  const BORDERS = ["var(--lavender)", "var(--mint)", "var(--peach)", "var(--sky)"];
+
+  // =========================================================
+  // 1. TOKENIZATION
+  // =========================================================
+  function escapeHtml(s) {
+    return s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  }
+  // deterministic pseudo-id, in GPT-2's vocab range, so pills look like real token IDs
+  function tokId(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h % 50257; }
+  // approximate (not BPE-exact) tokenizer: leading space attaches to the next token,
+  // punctuation separates, and long words break into sub-word pieces
+  function approxTokenize(text) {
+    const pre = text.match(/\s+|[A-Za-z]+|[0-9]+|[^\sA-Za-z0-9]+/g) || [];
+    const chunks = [];
+    let pending = "";
+    for (const m of pre) {
+      if (/^\s+$/.test(m)) { pending = m; continue; }
+      let lead = "";
+      if (pending) {
+        if (pending.length === 1) lead = pending; else chunks.push(pending);
+        pending = "";
+      }
+      chunks.push(lead + m);
+    }
+    if (pending) chunks.push(pending);
+    const tokens = [];
+    for (const c of chunks) {
+      const core = c.replace(/^ /, "");
+      const lead = c.length > core.length ? " " : "";
+      if (/^[A-Za-z]+$/.test(core) && core.length > 8) {
+        let i = 0, first = true;
+        while (i < core.length) {
+          const size = first ? 6 : 4;
+          tokens.push((first ? lead : "") + core.slice(i, i + size));
+          i += size; first = false;
+        }
+      } else {
+        tokens.push(c);
+      }
+    }
+    return tokens;
+  }
+
+  const tokenize = {
+    EXAMPLE: "Tokenization splits text into pieces.",
+    build(node) {
+      node.appendChild(el(`
+        <div class="tf-controls">
+          <button class="tf-btn tf-btn-ghost" data-act="reset">↺ Reset to example</button>
+          <span class="tf-count"></span>
+        </div>`));
+      const ta = el(`<textarea class="tf-input" rows="2" spellcheck="false">${tokenize.EXAMPLE}</textarea>`);
+      node.appendChild(ta);
+      node.appendChild(el(`<div class="tf-tokens"></div>`));
+      node.appendChild(el(`<div class="tf-note"><b>Type anything above</b> and it tokenizes live. This is an <b>approximate</b> tokenizer (real models use learned BPE merges). A leading “<span class="tf-sp">·</span>” marks a space — spaces belong to the token. Long words split into sub-words.</div>`));
+      ta.addEventListener("input", () => tokenize.render(node, false));
+      node.querySelector('[data-act="reset"]').onclick = () => { ta.value = tokenize.EXAMPLE; tokenize.render(node, true); };
+      tokenize.render(node, false);
+    },
+    reset(node) { clearTimers(node); },   // keep the user's typed text across slide changes
+    play(node) { tokenize.render(node, true); },
+    render(node, animate) {
+      clearTimers(node);
+      const text = node.querySelector(".tf-input").value;
+      const wrap = node.querySelector(".tf-tokens");
+      const count = node.querySelector(".tf-count");
+      const toks = approxTokenize(text);
+      wrap.innerHTML = "";
+      toks.forEach((t, i) => {
+        const shown = escapeHtml(t).replace(/^ /, '<span class="tf-sp">·</span>').replace(/\n/g, "⏎");
+        const cls = animate ? "tf-pill" : "tf-pill tf-in tf-ids";
+        const pill = el(`<span class="${cls}" style="background:${TINTS[i % 4]};border-color:${BORDERS[i % 4]}">
+          <span>${shown || "&nbsp;"}</span>
+          <span class="tf-id">#${tokId(t)}</span></span>`);
+        wrap.appendChild(pill);
+        if (animate) later(node, () => pill.classList.add("tf-in", "tf-ids"), 40 * i);
+      });
+      const chars = text.length;
+      const ratio = toks.length ? (chars / toks.length).toFixed(1) : "0";
+      count.textContent = toks.length + " token" + (toks.length === 1 ? "" : "s") + " · " + chars + " chars · ~" + ratio + " chars/token";
+    }
+  };
+
+  // =========================================================
+  // 2. NEXT-TOKEN PREDICTION
+  // =========================================================
+  // ---- a tiny word-level n-gram language model for the live demo ----
+  // Real LLMs learn from trillions of tokens; this one learns from the few
+  // sentences below — but the next-token mechanism is identical.
+  const PCORPUS = `
+    The patient was admitted to the hospital with a high fever.
+    The patient was treated and then sent home after two days.
+    The doctor examined the patient and ordered a blood test.
+    The nurse recorded the blood pressure and the heart rate.
+    Public health depends on good data and careful analysis.
+    Public health programs aim to prevent disease and save lives.
+    The study found that the new vaccine reduced severe disease.
+    The study found that early treatment improved the outcome.
+    Researchers collected the data and analyzed the results.
+    Researchers reported the results in a clear table.
+    The model predicts the next word from the previous words.
+    The model learns patterns from a large amount of text.
+    Clean water and sanitation prevent the spread of disease.
+    Maternal and child health programs reduce mortality.
+    The vaccine was stored in a cold chain at the clinic.
+    The data were cleaned and checked before the analysis.
+    Always check the assumptions before running a test.
+    A good question comes before a good answer.
+    The team shared the findings with the community.
+    Artificial intelligence can help draft and summarize text.
+    The hospital reported a rise in the number of cases.
+    The number of cases increased during the rainy season.
+    Health workers visited every household in the village.
+    The report described the methods and the main results.
+    The disease spread quickly through the crowded city.
+    Early detection and treatment can save many lives.
+    The survey measured access to care across the district.
+    We trained the model on a small sample of text.
+  `;
+  function buildLM(text) {
+    const ws = (text.toLowerCase().match(/[a-z']+|[.,]/g)) || [];
+    const tri = {}, bi = {}, uni = {};
+    for (let i = 0; i < ws.length; i++) {
+      uni[ws[i]] = (uni[ws[i]] || 0) + 1;
+      if (i >= 1) { const k = ws[i - 1]; (bi[k] = bi[k] || {})[ws[i]] = (bi[k][ws[i]] || 0) + 1; }
+      if (i >= 2) { const k = ws[i - 2] + " " + ws[i - 1]; (tri[k] = tri[k] || {})[ws[i]] = (tri[k][ws[i]] || 0) + 1; }
+    }
+    return { tri, bi, uni };
+  }
+  const PLM = buildLM(PCORPUS);
+  function lmPredict(prompt) {
+    const ws = (prompt.toLowerCase().match(/[a-z']+|[.,]/g)) || [];
+    let dist = null, basis = "overall word frequency";
+    if (ws.length >= 2) { const k = ws[ws.length - 2] + " " + ws[ws.length - 1]; if (PLM.tri[k]) { dist = PLM.tri[k]; basis = "previous two words"; } }
+    if (!dist && ws.length >= 1) { const k = ws[ws.length - 1]; if (PLM.bi[k]) { dist = PLM.bi[k]; basis = "previous word"; } }
+    if (!dist) dist = PLM.uni;
+    const total = Object.values(dist).reduce((s, c) => s + c, 0);
+    const cands = Object.entries(dist).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([w, c]) => [w, c / total]);
+    return { cands, basis };
+  }
+  function pAppend(ta, w) {
+    const cur = ta.value.replace(/\s+$/, "");
+    ta.value = (w === "," || w === ".") ? cur + w : (cur ? cur + " " + w : w);
+  }
+
+  const predict = {
+    START: "The patient was admitted to the",
+    build(node) {
+      node.appendChild(el(`
+        <div class="tf-controls">
+          <button class="tf-btn" data-act="add">▶ Add top token</button>
+          <button class="tf-btn" data-act="gen">⏩ Generate</button>
+          <button class="tf-btn tf-btn-ghost" data-act="reset">↺ Reset</button>
+        </div>`));
+      const ta = el(`<textarea class="tf-input" rows="2" spellcheck="false">${predict.START}</textarea>`);
+      node.appendChild(ta);
+      node.appendChild(el(`<div class="tf-bars"></div>`));
+      node.appendChild(el(`<div class="tf-note">Top guesses for the <b>next word</b>, scored from the <b class="tf-basis"></b>. Click <b>Add top token</b> to extend the text one step — that loop is the whole game. A toy word-level model trained on a few sentences; real LLMs are the same idea at massive scale.</div>`));
+      ta.addEventListener("input", () => predict.update(node, false));
+      node.querySelector('[data-act="add"]').onclick = () => { clearTimers(node); pAppend(ta, predict.top(node)); predict.update(node, true); };
+      node.querySelector('[data-act="gen"]').onclick = () => predict.generate(node, 6);
+      node.querySelector('[data-act="reset"]').onclick = () => { clearTimers(node); ta.value = predict.START; predict.update(node, true); };
+      predict.update(node, false);
+    },
+    reset(node) { clearTimers(node); },   // keep the user's typed text across slide changes
+    play(node) { predict.update(node, true); },
+    top(node) { const r = lmPredict(node.querySelector(".tf-input").value); return r.cands.length ? r.cands[0][0] : ""; },
+    update(node, animate) {
+      const r = lmPredict(node.querySelector(".tf-input").value);
+      const b = node.querySelector(".tf-basis"); if (b) b.textContent = r.basis;
+      predict.renderBars(node, r.cands, animate);
+    },
+    renderBars(node, cands, animate) {
+      const bars = node.querySelector(".tf-bars");
+      bars.innerHTML = "";
+      if (!cands.length) { bars.appendChild(el(`<div class="tf-note">No continuation known — try other words.</div>`)); return; }
+      cands.forEach(([label, p], i) => {
+        const row = el(`<div class="tf-bar-row${i === 0 ? " tf-win" : ""}">
+          <span class="tf-bar-label">${escapeHtml(label)}</span>
+          <span class="tf-bar-track"><span class="tf-bar-fill"></span></span>
+          <span class="tf-bar-val">${Math.round(p * 100)}%</span></div>`);
+        bars.appendChild(row);
+        const fill = row.querySelector(".tf-bar-fill");
+        if (animate) requestAnimationFrame(() => { fill.style.width = (p * 100) + "%"; });
+        else fill.style.width = (p * 100) + "%";
+      });
+    },
+    generate(node, n) {
+      clearTimers(node);
+      const ta = node.querySelector(".tf-input");
+      let step = 0;
+      const tick = () => {
+        const w = predict.top(node);
+        if (!w || step >= n) return;
+        pAppend(ta, w);
+        predict.update(node, true);
+        step++;
+        later(node, tick, 850);
+      };
+      predict.update(node, true);
+      later(node, tick, 600);
+    }
+  };
+
+  // =========================================================
+  // 3. SELF-ATTENTION
+  // =========================================================
+  const attention = {
+    WORDS: ["The", "patient", "reached", "the", "clinic", "because", "he", "was", "sick", "."],
+    // attention weight from query index -> array of weights over all words (self = 0, just highlighted)
+    W: {
+      6: [.02, .50, .07, .02, .06, .04, 0, .10, .18, .01],   // "he" -> patient
+      8: [.01, .42, .10, .01, .08, .02, .20, .16, 0, 0],     // "sick" -> patient / he
+      2: [.05, .40, 0, .03, .38, .02, .02, .02, .08, 0],     // "reached" -> patient / clinic
+      4: [.06, .22, .34, .22, 0, .04, .02, .02, .08, 0],     // "clinic" -> reached / the
+      1: [.10, 0, .22, .04, .14, .02, .12, .04, .32, 0]      // "patient" -> sick / reached
+    },
+    build(node) {
+      node.appendChild(el(`
+        <div class="tf-controls">
+          <button class="tf-btn" data-act="play">▶ Show attention</button>
+          <span class="tf-hint">Click any word to see what it attends to.</span>
+        </div>`));
+      const stage = el(`<div class="tf-attn-stage"><svg class="tf-attn-svg"></svg><div class="tf-attn-words"></div></div>`);
+      node.appendChild(stage);
+      node.appendChild(el(`<div class="tf-note"><b class="tf-q"></b> attends most to <b class="tf-tgt"></b>. Thicker, darker line = more attention.</div>`));
+      const words = stage.querySelector(".tf-attn-words");
+      attention.WORDS.forEach((w, i) => {
+        const span = el(`<span class="tf-word" data-i="${i}">${w}</span>`);
+        span.onclick = () => attention.draw(node, i);
+        words.appendChild(span);
+      });
+      node.querySelector('[data-act="play"]').onclick = () => attention.play(node);
+    },
+    weights(qi) {
+      if (attention.W[qi]) return attention.W[qi];
+      // fallback: attend to immediate neighbours
+      const a = attention.WORDS.map(() => 0);
+      if (qi > 0) a[qi - 1] = .5;
+      if (qi < attention.WORDS.length - 1) a[qi + 1] = .5;
+      return a;
+    },
+    reset(node) {
+      clearTimers(node);
+      node.querySelector(".tf-attn-svg").innerHTML = "";
+      node.querySelectorAll(".tf-word").forEach(w => w.classList.remove("tf-query", "tf-target"));
+    },
+    draw(node, qi) {
+      attention.reset(node);
+      node._attnQ = qi;
+      const stage = node.querySelector(".tf-attn-stage");
+      const svg = node.querySelector(".tf-attn-svg");
+      const wordEls = [...node.querySelectorAll(".tf-word")];
+      const W = attention.weights(qi);
+      const max = Math.max.apply(null, W);
+      const tgt = W.indexOf(max);
+
+      wordEls[qi].classList.add("tf-query");
+      wordEls[tgt].classList.add("tf-target");
+      node.querySelector(".tf-q").textContent = '"' + attention.WORDS[qi] + '"';
+      node.querySelector(".tf-tgt").textContent = '"' + attention.WORDS[tgt] + '"';
+
+      const sw = stage.clientWidth, sh = stage.clientHeight;
+      svg.setAttribute("viewBox", "0 0 " + sw + " " + sh);
+      // words live inside .tf-attn-words (positioned near the stage bottom), so
+      // offset their local coordinates by that container's position in the stage
+      const box = node.querySelector(".tf-attn-words");
+      const ox = box.offsetLeft, oy = box.offsetTop;
+      const center = (e) => ({ x: ox + e.offsetLeft + e.offsetWidth / 2, y: oy + e.offsetTop });
+      const q = center(wordEls[qi]);
+
+      let order = 0;
+      W.forEach((w, i) => {
+        if (i === qi || w < 0.02) return;
+        const t = center(wordEls[i]);
+        const topY = Math.min(q.y, t.y) - (40 + w * 150);
+        const midX = (q.x + t.x) / 2;
+        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        path.setAttribute("d", `M ${q.x} ${q.y} Q ${midX} ${Math.max(8, topY)} ${t.x} ${t.y}`);
+        path.setAttribute("class", "tf-arc");
+        path.setAttribute("stroke-width", 2 + w * 22);
+        path.style.setProperty("--o", (0.18 + w * 0.82).toFixed(2));
+        svg.appendChild(path);
+        later(node, () => path.classList.add("tf-in"), 90 * order++);
+      });
+    },
+    play(node) { attention.draw(node, 6); },   // default query: "it"
+    redraw(node) { if (node._attnQ != null) attention.draw(node, node._attnQ); }
+  };
+
+  // =========================================================
+  // 4. TRANSFORMER PIPELINE
+  // =========================================================
+  const pipeline = {
+    STAGES: [
+      { t: "Text", d: 'Your prompt: <b>“Public health”</b>' },
+      { t: "Tokens", d: "Split into sub-word pieces" },
+      { t: "Embeddings", d: "Each token becomes a vector of numbers" },
+      { t: "Transformer layers ×N", d: "<b>Attention</b> mixes meaning across all tokens" },
+      { t: "Probabilities", d: "A score for every possible next token" },
+      { t: "Output", d: "Pick the top token, append it, and repeat" }
+    ],
+    build(node) {
+      node.appendChild(el(`
+        <div class="tf-controls">
+          <button class="tf-btn" data-act="play">▶ Run the pipeline</button>
+          <button class="tf-btn tf-btn-ghost" data-act="reset">↺ Reset</button>
+        </div>`));
+      const pipe = el(`<div class="tf-pipe"></div>`);
+      pipeline.STAGES.forEach((s, i) => {
+        if (i) pipe.appendChild(el(`<span class="tf-arrow">→</span>`));
+        pipe.appendChild(el(`<div class="tf-stagebox" data-i="${i}"><span class="tf-st">${s.t}</span></div>`));
+      });
+      node.appendChild(pipe);
+      node.appendChild(el(`<div class="tf-cap"></div>`));
+      node.querySelector('[data-act="play"]').onclick = () => pipeline.play(node);
+      node.querySelector('[data-act="reset"]').onclick = () => pipeline.reset(node);
+    },
+    reset(node) {
+      clearTimers(node);
+      node.querySelectorAll(".tf-stagebox").forEach(b => b.classList.remove("tf-active"));
+      node.querySelector(".tf-cap").innerHTML = "";
+    },
+    play(node) {
+      pipeline.reset(node);
+      const boxes = [...node.querySelectorAll(".tf-stagebox")];
+      const cap = node.querySelector(".tf-cap");
+      pipeline.STAGES.forEach((s, i) => {
+        later(node, () => {
+          boxes.forEach(b => b.classList.remove("tf-active"));
+          boxes[i].classList.add("tf-active");
+          cap.innerHTML = s.d;
+        }, 1100 * i);
+      });
+    }
+  };
+
+  // ---------- registry + controller ----------
+  const REG = { tokenize, predict, attention, pipeline };
+
+  function buildAll() {
+    document.querySelectorAll(".tf-anim[data-anim]").forEach(node => {
+      if (node._built) return;
+      const a = REG[node.dataset.anim];
+      if (a) { node._built = true; a.build(node); }
+    });
+  }
+
+  function onSlide(current) {
+    document.querySelectorAll(".tf-anim[data-anim]").forEach(node => {
+      const a = REG[node.dataset.anim];
+      if (!a) return;
+      a.reset(node);
+      if (current && current.contains(node)) later(node, () => a.play(node), 250);
+    });
+  }
+
+  function start() {
+    buildAll();
+    if (window.Reveal && window.Reveal.on) {
+      window.Reveal.on("slidechanged", e => onSlide(e.currentSlide));
+      const cur = window.Reveal.getCurrentSlide && window.Reveal.getCurrentSlide();
+      if (cur) onSlide(cur);
+    }
+    // keep attention arcs aligned if the window is resized while it is on screen
+    let rz;
+    window.addEventListener("resize", () => {
+      clearTimeout(rz);
+      rz = setTimeout(() => document.querySelectorAll('.tf-anim[data-anim="attention"]').forEach(attention.redraw.bind(null)), 200);
+    });
+  }
+
+  // wait for Reveal to exist (Quarto initialises it asynchronously)
+  let tries = 0;
+  (function waitReveal() {
+    if (window.Reveal && window.Reveal.on) {
+      if (window.Reveal.isReady && window.Reveal.isReady()) start();
+      else window.Reveal.on("ready", start);
+    } else if (tries++ < 200) {
+      setTimeout(waitReveal, 50);
+    } else {
+      start();   // fallback: build + manual buttons still work without Reveal hooks
+    }
+  })();
+})();
+</script>

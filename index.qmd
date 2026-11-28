@@ -1,0 +1,678 @@
+---
+title: "Use of LLMs: Best Practices"
+subtitle: "What it is and how it works?"
+author: "Wg Cdr Gurpreet Singh"
+date: 2026-11-27
+format:
+  revealjs:
+    theme: [default, custom.scss]
+    slide-number: c/t
+    footer: "Research Methodology Workshop · Department of Community Medicine, AFMC Pune"
+    transition: fade
+    center: false
+    embed-resources: true
+    title-slide-attributes:
+      data-background-size: 40%
+      data-background-position: 50% 90%
+      data-background-repeat: no-repeat
+    include-after-body:
+      - assets/anim/transformer-anims.html
+execute:
+  echo: true
+  warning: false
+---
+
+## What we will cover {.section-divider}
+
+- What is "AI", and what it is **not**
+- The LLM literacy overview
+- How LLMs actually work
+- Limits of AI
+- Prompting AI well: recommendations
+- The AI operating system
+- Choices: Cloud or local
+- LLM use methods
+
+
+# What is AI? {.section-divider}
+
+And, just as important, what it is not.
+
+## Terminology
+
+::: {.incremental}
+- **Artificial Intelligence (AI):** machines doing tasks that need "intelligence"
+- **Machine Learning (ML):** systems that learn patterns from data, not rules
+- **Deep Learning:** ML using large neural networks
+- **Generative AI / LLMs:** networks that *produce* text, images, code
+:::
+
+<br>
+
+::: {.fragment}
+> AI ⊃ Machine Learning ⊃ Deep Learning ⊃ Generative AI ⊃ Large Language Models
+:::
+
+::: {.notes}
+⏱️ 2 min. Nested, not rival. "We used AI" in a methods section says nothing.
+:::
+
+---
+
+:::: {.columns}
+::: {.column width="50%"}
+![](images/concetric-ai-image.webp)
+:::
+::: {.column width="50%"}
+::: {.fragment}
+<br>
+When people say "AI" in 2026 they usually mean the **inner-most circles**:
+GenAI / LLMs
+:::
+:::
+::::
+
+::: {.notes}
+⏱️ 1 min.
+:::
+
+## What AI is good at
+
+<br>
+
+::: {.incremental}
+- **Language at scale:** summarise, rephrase, translate, draft
+- **Structure from mess:** pull fields out of free text
+- **Code:** write, explain, and debug analysis scripts
+- **A tireless first draft:** never the final word
+:::
+
+::: {.notes}
+⏱️ 2 min. The test: it helps where you can check the answer faster than you
+could produce it.
+:::
+
+## What AI is **not**
+
+<br>
+
+::: {.incremental}
+- **Not a database.** It generates plausible text; it can **invent** facts and citations
+- **Not a search engine.** Its knowledge has a **training cut-off**
+- **Not "understanding".** It models patterns in language, not meaning or truth
+- **Not reproducible by default.** Ask twice, get two answers
+- **Not a clinician or a method.** It has no accountability; **you** do
+- **Not private.** Cloud tools may store and reuse what you type
+:::
+
+::: {.notes}
+⏱️ 3 min. Slow on the last two. Patient data does not go in a chat box.
+:::
+
+# A confident answer is not a correct answer. {.section-divider}
+
+
+## AI as a thinking partner, not a search engine {.smaller}
+
+::: incremental
+- "Rewrite my reply to the IEC reviewer so it reads as addressing the concern, not apologising for it."
+- "What's the best structure for a case-report write-up for a specialty journal?"
+- "I've pasted my de-identified literature-review notes below. Help me find the gap in the argument before I write the introduction."
+- "What's the difference between a systematic review and a scoping review?"
+:::
+
+*Which of these would you act on from the model's first answer, unchecked — and which would you always verify first?*
+
+
+# The LLM literacy overview {.section-divider}
+
+## Read first: the LLM-literacy foundation
+
+Simon Willison, on "vibe coding":
+
+> "I believe everyone deserves the ability to automate tedious tasks in their lives with computers."
+
+*Agreed — but weigh learning outcomes, ethics, bias and context before you reach for an LLM tool.* 
+
+## Learning Perspective and LLMs
+
+- An LLM assistant can get you to a working answer faster.
+- It can also let you skip the fundamentals you'd otherwise have to learn.
+- Heiss's notes: LLM tools **"can be detrimental for those learning to code"** — vibe coding adds inefficiency and security risk on top.
+
+> Where in your own research workflow would skipping the fundamentals actually hurt you — stats code, a protocol, a manuscript?*
+
+## Key concept: Write like us, not think like us
+
+::: {.callout-note}
+## Bergstrom & West, *Modern-Day Oracles or Bullshit Machines?*
+**"Just because a machine can write like us it does not mean it can think like us."**
+:::
+
+Fluent prose is not evidence of reasoning, checking, or understanding. This is the basis to understand **hallucination** — *a model can produce something that reads right without any guarantee it is right*.
+
+## Bias is pervasive, not occasional
+
+- Bai et al. 2025: implicit-bias testing found LLMs carry stereotype associations that mirror society's — not edge cases, a general pattern.  
+- **Example:** models paired woman-coded names with weddings, and man-coded names with management.
+
+>> *Think: your clinical decision-support extension —* if a model carries that kind of default association (risk framing, education materials, etc), the bias rides along uninvited.
+
+
+# How LLMs work {.section-divider}
+
+## It is a prediction machine
+
+<br>
+
+> An LLM predicts the **next piece of text**, over and over.
+
+::: {.incremental}
+- Given everything so far, it picks the most likely **next token**
+- A **token** is a chunk of text: roughly ¾ of a word
+- "Healthca" ... most likely next token: "re"
+- Everything else is this idea, scaled up enormously
+:::
+
+::: {.fragment}
+> Google Search, Autocomplete
+:::
+
+::: {.notes}
+⏱️ 2 min. Anchor to phone autocomplete and the Google search box.
+:::
+
+
+::: {.fragment}
+No plan for the sentence. It lays the next piece, then looks again.
+:::
+
+::: {.notes}
+⏱️ 1 min. Gromit. The model is not steering to a destination it already knows.
+That is why a wrong first sentence becomes a confidently wrong paragraph.
+:::
+
+## Lets visualize it! : `tokenization`
+
+<br>
+
+The model never sees words. It first breaks text into **tokens**.
+
+::: {.fragment}
+```{=html}
+<div class="tf-anim" data-anim="tokenize"></div>
+```
+:::
+
+::: {.notes}
+⏱️ 1 min. Click Play. Rare clinical words cost several tokens. That is also
+what you are billed for.
+:::
+
+## Lets visualize it! : next-token prediction
+
+<br>
+
+The model guesses the next word. Keep clicking to watch it write.
+
+::: {.fragment}
+```{=html}
+<div class="tf-anim" data-anim="predict"></div>
+```
+:::
+
+::: {.notes}
+⏱️ 1.5 min. Ask the room to call the next word before you click. They will be
+right. That is the point.
+:::
+
+## How it is built
+
+<br>
+
+::: {.incremental}
+- **Pre-training:** read a huge slice of the internet; learn to predict text
+- **Fine-tuning:** practise on curated examples of good answers
+- **Alignment (RLHF):** humans rate answers; the model learns what we prefer
+- Result: a model that is **helpful, honest, harmless** ... usually
+:::
+
+<br>
+
+::: {.fragment}
+> The training is frozen. The model does **not** learn from your chat.
+:::
+
+::: {.notes}
+⏱️ 2 min. Last line answers the commonest question: no, it does not remember
+your correction next session.
+:::
+
+## Two dials worth knowing
+
+<br>
+
+:::: {.columns}
+::: {.column width="40%"}
+**Context window**
+
+How much text it can "hold" at once: prompt + documents + reply.
+
+<br>
+
+Modern models: up to **~1 million tokens** (a small book).
+:::
+
+::: {.column width="10%"}
+:::
+
+::: {.column width="40%"}
+**Temperature**
+
+How random the next-token choice is.
+
+- **Low:** focused, repeatable (use for analysis)
+- **High:** varied, creative (use for brainstorming)
+:::
+::::
+
+::: {.notes}
+⏱️ 2 min. Model version and temperature belong in your methods, like a
+software version.
+:::
+
+## The key idea: attention
+
+<br>
+
+> Each word looks at every other word and decides **which ones matter**.
+
+<br>
+
+::: {.fragment}
+*"The student left the OSCE station because **she** ran out of time."*
+:::
+
+<br>
+
+::: {.fragment}
+To resolve **"she"**, the model attends back to **"student"**, not "station".
+:::
+
+<br>
+
+::: {.fragment}
+Self-attention does this for **every** word, in parallel, across the text.
+:::
+
+::: {.notes}
+⏱️ 1.5 min. This is the transformer, 2017. No maths.
+:::
+
+## Lets visualize it! : self-attention
+
+::: {.fragment}
+```{=html}
+<div class="tf-anim" data-anim="attention"></div>
+```
+:::
+
+::: {.notes}
+⏱️ 1 min. Play once, move on. Previous slide already carried the idea.
+:::
+
+## The whole picture
+
+![](images/how-llm-work.jpeg){fig-align="center"}
+
+::: {.notes}
+⏱️ 30 sec. Reference slide. Don't read it out. It is here to be screenshotted.
+:::
+
+## Inside an LLM, step by step
+
+![](images/llm-visualisation.gif){fig-align="center" width="88%"}
+
+::: {.notes}
+⏱️ 1 min. Brendan Bycroft's LLM visualisation, <https://bbycroft.net/llm>. A
+tiny GPT sorting six letters. Don't explain the layers. Point at the link and
+move on.
+:::
+
+
+
+## One word at a time but AT SCALE 
+
+![](images/llm-next-word.gif){fig-align="center" width="62%"}
+
+
+# Limits of AI {.section-divider}
+
+## The failure modes
+
+<br>
+
+::: {.incremental}
+- **Hallucination:** fluent, confident, and wrong <br> (fake references, fake stats)
+- **Stale knowledge:** unaware of anything after its cut-off
+- **Weak at exact work:** arithmetic, counting, precise tables
+- **Bias:** it reflects the data it was trained on
+- **Sycophancy:** it tends to agree with how you ask
+- **Opacity:** it cannot reliably explain *why* it answered
+:::
+
+::: {.notes}
+⏱️ 3 min. Sycophancy is the surprise. Leading question, leading answer. A risk
+whenever you already have a favourite result.
+:::
+
+## VERIFY EVERYTHING!!!!!!
+
+:::: {.columns}
+::: {.column width="50%"}
+::: {.fragment}
+![](images/raspberry-error.jpeg){fig-align="center"}
+:::
+:::
+::: {.column width="50%"}
+::: {.fragment}
+![](images/math-error.webp){fig-align="center"}
+:::
+:::
+::::
+
+## Two kinds of model
+
+<br>
+
+:::: {.columns}
+::: {.column width="50%"}
+**Proprietary (closed)**
+
+Run on the provider's servers, reached by **API** or chat.
+
+Most capable; data leaves your machine.
+:::
+::: {.column width="50%"}
+**Open-weight**
+
+You download and **run it yourself**.
+
+More private and controllable; needs hardware and setup.
+:::
+::::
+
+<br>
+
+::: {.fragment}
+For sensitive health data, an **open-weight model run locally** keeps data
+in-house.
+:::
+
+# Prompting AI Well {.section-divider}
+
+## AI is part of the workflow now
+
+**Using it is inevitable. Using it well is a choice.**
+
+- It drafts code, text, and explanations of errors in seconds
+- It is fluent and confident even when it is wrong — see the hallucination material earlier in this kit
+- What you get back depends on what you ask for
+- You stay the human in the loop: AI assists, you decide
+
+> The prompt, not the model, decides whether the output is any good.
+
+## Four prompting strategies {.smaller}
+
+| Strategy | What it is | Best for in clinical research |
+|---|---|---|
+| **Zero-shot** | Just ask, no examples or steps | Quick descriptive summaries, a first look at a variable |
+| **Explicit** | Numbered steps, including checks | Workflows that must not skip a step — a screening checklist, a data-cleaning pass |
+| **Chain-of-thought** | "Think step by step," show the reasoning | Auditing *why* a test or model was chosen |
+| **Hybrid** | Steps + reasoning + a specified output format | **Inferential analysis — the default for trial and cohort statistics** |
+
+**Rule of thumb:** descriptive → zero-shot; inferential → hybrid.
+
+## Example: vague vs. briefed {.smaller}
+
+::: panel-tabset
+### Vague
+
+```
+Analyse this data and run a t-test.
+```
+
+Skips the assumption checks, guesses the design, picks a test for you — and won't tell you it guessed.
+
+### Briefed
+
+```
+You are a biostatistician.
+<context> two-arm trial, 20 patients per arm,
+outcome is systolic blood pressure </context>
+<data> ... </data>
+
+1. Test for normality and equal variance.
+2. Choose the correct test and justify it.
+3. Report a table: statistic, df, p-value, 95% CI.
+4. Interpret in plain language.
+```
+:::
+
+The second prompt is longer to write and shorter to check.
+
+## Iterate; don't try to perfect the first prompt {.smaller}
+
+- The first answer is the average answer; the second is usually better
+- Refine in small steps rather than crafting one perfect prompt up front
+- Ask for alternatives and for the reasoning, not just the result
+- Resist sycophancy: ask the model to critique, not to confirm — "Grade this analysis against these criteria" beats "This looks fine, right?"
+
+> Problem formulation beats perfect wording. Think first, prompt second.
+
+## Prompting is part of your methods
+
+- **Save the prompts that worked**, inside the project (a `prompts/` folder)
+- **Record** the model, its version, and the date you ran it
+- **Set temperature low** for any analysis you need to reproduce exactly
+- **Validate every AI-generated number in R** before it enters a report — the model drafts, R checks
+- **Never paste identifiable patient data into a cloud LLM** — this is the same traffic-light rule from earlier in this kit, not a separate rule for coding
+
+::: {.callout-warning}
+A prompt that touches real patient data belongs in an approved, offline environment — same as any other red-data task in this kit.
+:::
+
+## CRAFT: a prompt-structuring checklist {.smaller}
+
+| Letter | Stands for | In practice |
+|---|---|---|
+| **C** | Context | The study design, the data, the constraints |
+| **R** | Role | Who the model should answer as ("You are a biostatistician...") |
+| **A** | Action | The specific task — not "analyse this," but what analysis |
+| **F** | Format | Table, prose, code — and exactly what columns or sections |
+| **T** | Tone | Plain language for a patient leaflet; technical for a methods section |
+
+## RACE: a shorter alternative {.smaller}
+
+| Letter | Stands for |
+|---|---|
+| **R** | Role |
+| **A** | Action |
+| **C** | Context |
+| **E** | Expectation |
+
+>> Same idea as CRAFT in four parts instead of five. 
+
+> Pick one framework, not both, and apply it consistently — the value is in the habit, not the acronym.
+
+## Context engineering: the step beyond prompt engineering {.smaller}
+
+- **Prompt engineering**: wording a single instruction well
+- **Context engineering**: giving the model *everything* it needs for the task — the schema, the relevant examples, the constraints — not just a clever sentence
+
+> Context engineering is the art of providing all the context for the task to be plausibly solvable by the LLM.
+>
+> — Tobi Lütke, X, 19 June 2025 (term popularised shortly after by Andrej Karpathy)
+
+
+# The AI operating system {.section-divider}
+
+## Why write it down
+
+- You re-explain the same things every session: who you are, what you're working on, how you want answers delivered
+- A **system prompt** is a standing set of instructions the model reads before every reply — write it once, stop repeating yourself. 
+
+> It's not a one-off question. It's context, preferences, and red lines that persist
+
+## The five sections
+
+| Section | Captures |
+|---|---|
+| Identity | who you are, your role, what you actually work on |
+| Communication style | how you want it to talk to you |
+| Goals & priorities | what matters right now, so advice filters through it |
+| Non-negotiables | the constraints and lines that don't move |
+| Avoidances | what it should never do, no matter how it's asked |
+
+Fill in all five once. Update priorities as they change; the rest barely moves.
+
+## Worked example: identity & style {.smaller}
+
+::: {.columns}
+::: {.column width="50%"}
+**Identity**
+
+I'm an associate professor of community medicine. I run a hospital-based antimicrobial-prescribing cohort and I'm revising the final-year OSCE curriculum this term.
+:::
+::: {.column width="50%"}
+**Communication style**
+
+- Push back on weak methodology before I commit to it
+- No hedging — give me a recommendation and your reasoning, not "it depends"
+- Skip the preamble, answer first
+- Tell me when you're inferring versus citing something real
+:::
+:::
+
+## Worked example: goals & non-negotiables {.smaller}
+
+::: {.columns}
+::: {.column width="50%"}
+**Goals & priorities**
+
+- Finish the AFMRC proposal on antimicrobial stewardship before the Scientific Committee deadline
+- Draft the MJAFI manuscript from last year's surveillance data
+- Get two postgraduate theses through protocol stage
+
+*Filter every suggestion through these three. If it doesn't move one forward, I don't need to hear it.*
+:::
+::: {.column width="50%"}
+**Non-negotiables**
+
+- Never paste identifiable patient data into chat — ever
+- Ask me the colour (🟢/🟡/🔴) before treating any dataset I share as safe to discuss
+- Any case example in teaching material is synthetic unless I say otherwise
+:::
+:::
+
+## Worked example: avoidances
+
+- Don't invent a citation. If you can't verify it, say so
+- Don't give me generic "best-practice" bullets — be specific to my actual study design
+- Don't recommend a statistical test without checking its assumptions against my data
+- Don't soften a methodological flaw to be polite
+
+::: {.callout-note}
+Notice what carried over from this morning: the traffic-light rule, "verify every fact," no fabricated references. A system prompt is where those habits stop being things you remember and become things the tool enforces with you.
+:::
+
+## Try it yourself {.smaller}
+
+Paste something like this into Claude's account-wide instructions (claude.ai → Settings → Your Claude → Instructions) and adapt it:
+
+```
+I am <your role and institution>. I'm currently working on
+<one or two live projects>.
+
+Talk to me directly: no hedging, no flattery, no repeating my
+question back to me. If my methods or reasoning are weak, say
+so before I act on them.
+
+Filter suggestions through what I'm actually working on right
+now (above) — skip generic advice that doesn't move it forward.
+
+Never treat any patient-identifiable detail I mention as safe
+to discuss further — ask me to confirm it's de-identified first.
+Don't invent a citation, a number, or a quote; say when you're
+unsure.
+```
+
+*What's the one instruction you'd give an AI assistant every single time, if you only got to give one?*
+
+## Same idea, different scope {.smaller}
+
+| Container | Scope |
+|---|---|
+| Personal system prompt | every chat, scoped to you |
+| A Claude Project's custom instructions | every chat in that project, scoped to a piece of work |
+| A repo's `CLAUDE.md` | every Claude Code session in that folder, scoped to a codebase |
+
+One habit, three containers. Pick the one as wide or as narrow as the context needs to be.
+
+
+# Cloud, local, and the bridge between them {.section-divider}
+
+## The first question: does this task need to touch sensitive data at all?
+
+- Can you work from a schema, a synthetic example, or an aggregate instead of the real record?
+- Can the sensitive step be isolated to one small piece of the pipeline (de-identification, extraction) while everything else — prompt design, code, documentation — runs on green data?
+- Can a human pre-filter or de-identify before any model sees the text?
+
+*In your own project, is there a step you've been feeding real data into that could instead run on a synthetic stand-in, the way the skill's extraction step does?*
+
+## Cloud vs. local: the general tradeoff {.smaller}
+
+| | Cloud LLM | Local LLM (e.g. Ollama) |
+|---|---|---|
+| **Capability** | Generally stronger, larger models | Smaller models fit on a laptop; more errors, audit them |
+| **Cost** | Pay per use (API) or subscription | One-time download; compute is yours, electricity aside |
+| **Latency** | Network round-trip; can be fast at scale | No network hop; speed depends on your hardware |
+| **Privacy** | Text leaves your machine — vendor's data terms apply | Text never leaves your machine |
+| **Offline use** | No | Yes |
+| **Maintenance** | Vendor updates the model for you | You manage versions, updates, disk space yourself |
+
+
+# Applications of LLMs: Demo {.section-divider}
+
+## Same model, five ways of working with it
+
+Each stage adds a capability — you don't leave the earlier ones behind.
+
+| Stage | What you do | A research task it suits |
+|---|---|---|
+| 1. Conversation | Type a question, read an answer | "Summarise this abstract for a non-specialist" |
+| 2. Files | Upload or paste a document instead of retyping it | "Here's my protocol draft — what's missing from the sample-size section?" |
+| 3. Projects | A standing workspace with its own files and instructions | A thesis or AFMRC proposal you work on over weeks |
+| 4. Artifacts | Claude produces something you view, edit, and hand off | A one-page patient-information sheet to review with your team |
+| 5. Claude Code | An agent that reads and writes files in a real project folder | A stats script that runs on your actual data folder |
+
+
+# Take-home Messages {.section-divider}
+
+## Take-home Messages
+<br>
+
+::: {.incremental}
+- AI today means **generative LLMs**: powerful, but not magic
+- They **predict text**; they do not know, search, or understand
+- The **transformer** + scale is why they suddenly work so well
+- **Verify everything**, protect patient data, stay in the loop
+:::
+
+<br>
+
+::: {.fragment}
+> A tool that writes your code does not take responsibility for it. **You do.**
+:::
+
+# Questions?
